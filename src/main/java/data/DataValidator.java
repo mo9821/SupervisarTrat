@@ -34,6 +34,24 @@ final class DataValidator {
     }
 
     /**
+     * Comprueba que un array de bytes no es {@code null} ni está vacío.
+     *
+     * @param bytes valor recibido
+     * @param owner clase valor que realiza la comprobación (para el mensaje)
+     * @return el propio array (sin copiar)
+     * @throws NullArgumentException     si el array es {@code null}
+     * @throws IncorrectFormatException si el array está vacío
+     */
+    static byte[] requireNonEmpty(byte[] bytes, Class<?> owner)
+            throws NullArgumentException, IncorrectFormatException {
+        requireNonNull(bytes, owner);
+        if (bytes.length == 0) {
+            throw new IncorrectFormatException(owner.getSimpleName() + ": el valor no puede estar vacío");
+        }
+        return bytes;
+    }
+
+    /**
      * Comprueba que un código no es {@code null} y que respeta el formato indicado.
      *
      * @param code           código recibido
