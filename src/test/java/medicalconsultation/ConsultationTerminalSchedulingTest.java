@@ -160,6 +160,40 @@ class ConsultationTerminalSchedulingTest extends ConsultationTerminalTestBase {
     }
 
     @Nested
+    @DisplayName("setNextRevision(día, hora)")
+    class SetNextRevisionWithDateAndHour {
+
+        @BeforeEach
+        void accessTheAgenda() throws Exception {
+            advanceTo(SCHEDULING_ACCESSED);
+        }
+
+        @Test
+        @DisplayName("Recopila automáticamente el médico, el paciente y la enfermedad de la revisión")
+        void gathersTheRemainingData() throws Exception {
+            terminal.setNextRevision(nextRevisionDate(), NEXT_REVISION_TIME);
+            assertEquals(EXPECTED_APPOINTMENT, agenda.getLastRequest());
+        }
+
+        @Test
+        @DisplayName("Utiliza el médico de familia que consta en la HCE")
+        void usesTheFamilyDoctorOfTheHistory() throws Exception {
+            terminal.getMedicalHistory().setNewDoctor(OTHER_DOCTOR);
+            terminal.setNextRevision(nextRevisionDate(), NEXT_REVISION_TIME);
+            assertEquals(OTHER_DOCTOR, agenda.getLastRequest().doctor());
+        }
+
+        @Test
+        @DisplayName("Valida la cita igual que la versión completa (BadMedicalAppointmentException)")
+        void validatesTheAppointment() {
+            assertThrows(BadMedicalAppointmentException.class,
+                    () -> terminal.setNextRevision(dateIn(-1), NEXT_REVISION_TIME));
+            assertThrows(BadMedicalAppointmentException.class, () -> terminal.setNextRevision(null, NEXT_REVISION_TIME));
+            assertNull(agenda.getLastRequest());
+        }
+    }
+
+    @Nested
     @DisplayName("finishRevision")
     class FinishRevision {
 

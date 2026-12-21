@@ -312,6 +312,21 @@ public class ConsultationTerminal {
         phase = Phase.NEXT_REVISION_SET;
     }
 
+    /**
+     * Versión del evento tal y como aparece en el DSS ({@code setNewRevision(date, hour)}): el médico
+     * sólo indica el día y la hora, y el sistema recopila automáticamente el médico de familia (de la
+     * HCE), el paciente y la enfermedad de la revisión en curso.
+     * <p>
+     * Refactoring <em>Remove Parameter</em> sobre la versión de cinco parámetros del enunciado
+     * (smell <em>Long Parameter List</em>): pedir a la interfaz datos que el controlador ya conoce
+     * obliga a repetirlos y abre la puerta a incoherencias.
+     */
+    public void setNextRevision(Date d, LocalTime h)
+            throws ConnectException, BadMedicalAppointmentException, ProceduralException {
+        requirePhase("setNextRevision", Phase.SCHEDULING_ACCESSED);
+        setNextRevision(d, h, medicalHistory.getMembShipNumb(), cip, illness);
+    }
+
     /** El médico finaliza la revisión: el terminal queda libre para el siguiente paciente. */
     public void finishRevision() throws ProceduralException {
         requirePhase("finishRevision", Phase.NEXT_REVISION_SET);

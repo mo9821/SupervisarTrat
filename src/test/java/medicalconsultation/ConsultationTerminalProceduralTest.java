@@ -160,6 +160,15 @@ class ConsultationTerminalProceduralTest extends ConsultationTerminalTestBase {
         }
 
         @ParameterizedTest(name = "tras {0}")
+        @EnumSource(value = UseCaseStep.class, mode = EXCLUDE, names = {"SCHEDULING_ACCESSED"})
+        @DisplayName("setNextRevision(día, hora)")
+        void setNextRevisionWithDateAndHour(UseCaseStep step) throws Exception {
+            advanceTo(step);
+            assertThrows(ProceduralException.class, () -> terminal.setNextRevision(nextRevisionDate(),
+                    NEXT_REVISION_TIME));
+        }
+
+        @ParameterizedTest(name = "tras {0}")
         @EnumSource(value = UseCaseStep.class, mode = EXCLUDE, names = {"NEXT_REVISION_SET"})
         @DisplayName("finishRevision")
         void finishRevision(UseCaseStep step) throws Exception {
