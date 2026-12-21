@@ -141,6 +141,12 @@ class PosologyTest {
         }
 
         @Test
+        @DisplayName("equals es reflexivo")
+        void equalsIsReflexive() {
+            assertEquals(posology, posology);
+        }
+
+        @Test
         @DisplayName("Una posología no es igual a null ni a un objeto de otro tipo")
         @SuppressWarnings("ConstantConditions")
         void notEqualToNullOrOtherType() {

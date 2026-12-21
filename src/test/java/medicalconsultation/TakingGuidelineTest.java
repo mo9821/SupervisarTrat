@@ -213,6 +213,12 @@ class TakingGuidelineTest {
         }
 
         @Test
+        @DisplayName("equals es reflexivo")
+        void equalsIsReflexive() {
+            assertEquals(guideline, guideline);
+        }
+
+        @Test
         @DisplayName("Una pauta no es igual a null ni a un objeto de otro tipo")
         @SuppressWarnings("ConstantConditions")
         void notEqualToNullOrOtherType() {
