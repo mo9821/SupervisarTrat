@@ -12,9 +12,7 @@ import medicalconsultation.exceptions.ProductNotInPrescriptionException;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 /**
  * A class that represents a medical prescription: la prescripción de un paciente para una
@@ -26,19 +24,10 @@ import java.util.regex.Pattern;
  *     <li>detección inmediata de productos duplicados (un producto, una línea);</li>
  *     <li>orden de inserción estable al mostrar o imprimir la prescripción.</li>
  * </ul>
+ * Como agregado de sus líneas, es la Creadora (GRASP) de {@link PrescriptionLine}; la
+ * interpretación de los datos de la pauta se delega en {@link TakingGuidelineParser}.
  */
 public class MedicalPrescription {
-
-    // Posición de cada dato en el array instruct (mismo orden que el constructor de TakingGuideline)
-    private static final int DAY_MOMENT = 0;
-    private static final int DURATION = 1;
-    private static final int DOSE = 2;
-    private static final int FREQUENCY = 3;
-    private static final int FREQUENCY_UNIT = 4;
-    private static final int INSTRUCTIONS = 5;
-    private static final int MANDATORY_ITEMS = 5;
-    private static final int MAX_ITEMS = 6;
-    private static final Pattern NUMBER = Pattern.compile("\\d+([.,]\\d+)?|[.,]\\d+");
 
     private final HealthCardID cip;        // the healthcard ID of the patient
     private final int membShipNumb;        // the membership number of the family doctor
@@ -75,7 +64,7 @@ public class MedicalPrescription {
             throw new ProductAlreadyInPrescriptionException(
                     "El producto " + prodID.getProductCode() + " ya está en la prescripción");
         }
-        TakingGuideline guideline = parseGuideline(instruct);
+        TakingGuideline guideline = TakingGuidelineParser.parse(instruct);
         prescriptionLines.put(prodID, new PrescriptionLine(prodID, guideline, qt));
     }
 
@@ -126,51 +115,6 @@ public class MedicalPrescription {
     private static ProductNotInPrescriptionException notInPrescription(ProductID prodID) {
         String code = prodID == null ? "null" : prodID.getProductCode();
         return new ProductNotInPrescriptionException("El producto " + code + " no forma parte de la prescripción");
-    }
-
-    // --- Interpretación de las pautas introducidas por el médico ---
-
-    private static TakingGuideline parseGuideline(String[] instruct) throws IncorrectTakingGuidelinesException {
-        if (instruct == null) {
-            throw new IncorrectTakingGuidelinesException("Pauta incompleta: no se ha indicado ningún dato");
-        }
-        if (instruct.length < MANDATORY_ITEMS || instruct.length > MAX_ITEMS) {
-            throw new IncorrectTakingGuidelinesException("Se esperan " + MANDATORY_ITEMS + " o " + MAX_ITEMS
-                    + " datos en la pauta y se han recibido " + instruct.length);
-        }
-        dayMoment moment = parseEnum(dayMoment.class, item(instruct, DAY_MOMENT, "el momento del día"));
-        float duration = parseNumber(item(instruct, DURATION, "la duración"));
-        float dose = parseNumber(item(instruct, DOSE, "la dosis"));
-        float frequency = parseNumber(item(instruct, FREQUENCY, "la frecuencia"));
-        FqUnit unit = parseEnum(FqUnit.class, item(instruct, FREQUENCY_UNIT, "la unidad de frecuencia"));
-        String instructions = instruct.length > INSTRUCTIONS ? instruct[INSTRUCTIONS] : null;
-        return new TakingGuideline(moment, duration, dose, frequency, unit, instructions);
-    }
-
-    private static String item(String[] instruct, int position, String description)
-            throws IncorrectTakingGuidelinesException {
-        String value = instruct[position];
-        if (value == null || value.isBlank()) {
-            throw new IncorrectTakingGuidelinesException("Pauta incompleta: falta " + description);
-        }
-        return value.strip();
-    }
-
-    private static float parseNumber(String value) throws IncorrectTakingGuidelinesException {
-        if (!NUMBER.matcher(value).matches()) {
-            throw new IncorrectTakingGuidelinesException("Valor numérico incorrecto en la pauta: '" + value + "'");
-        }
-        return Float.parseFloat(value.replace(',', '.'));
-    }
-
-    private static <E extends Enum<E>> E parseEnum(Class<E> type, String value)
-            throws IncorrectTakingGuidelinesException {
-        try {
-            return Enum.valueOf(type, value.toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            throw new IncorrectTakingGuidelinesException(
-                    "Valor desconocido para " + type.getSimpleName() + ": '" + value + "'");
-        }
     }
 
     // --- Getters y setters ---
