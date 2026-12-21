@@ -25,6 +25,7 @@ abstract class ConsultationTerminalTestBase {
         terminal = new ConsultationTerminal(TestData.FIXED_CLOCK, new PrintStream(screen, true, StandardCharsets.UTF_8));
         hns = new HNSSuccessDouble();
         terminal.setHealthNationalService(hns);
+        terminal.setDoctorSignature(TestData.doctorSignature());
     }
 
     /** Ejecuta, en el orden del DSS, todos los eventos necesarios para completar el paso indicado. */

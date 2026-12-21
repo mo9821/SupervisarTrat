@@ -24,7 +24,9 @@ enum UseCaseStep {
     MEDICINE_ENTERED(terminal -> terminal.enterMedicineWithGuidelines(SITAGLIPTIN, sitagliptinGuidelines(),
             SITAGLIPTIN_PACKAGES)),
     END_DATE_ENTERED(terminal -> terminal.enterTreatmentEndingDate(treatmentEndDate())),
-    EDITION_FINISHED(ConsultationTerminal::finishMedicalPrescriptionEdition);
+    EDITION_FINISHED(ConsultationTerminal::finishMedicalPrescriptionEdition),
+    PRESCRIPTION_SIGNED(ConsultationTerminal::stampeeSignature),
+    PRESCRIPTION_SENT(ConsultationTerminal::sendHistoryAndPrescription);
 
     @FunctionalInterface
     interface InputEvent {

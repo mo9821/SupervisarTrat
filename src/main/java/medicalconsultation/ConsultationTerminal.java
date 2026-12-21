@@ -1,5 +1,6 @@
 package medicalconsultation;
 
+import data.DigitalSignature;
 import data.HealthCardID;
 import data.ProductID;
 import medicalconsultation.exceptions.IncorrectEndingDateException;
@@ -9,9 +10,11 @@ import medicalconsultation.exceptions.MedicalReportCorruptedException;
 import medicalconsultation.exceptions.ProceduralException;
 import medicalconsultation.exceptions.ProductAlreadyInPrescriptionException;
 import medicalconsultation.exceptions.ProductNotInPrescriptionException;
+import medicalconsultation.exceptions.eSignatureException;
 import services.HealthNationalService;
 import services.exceptions.AnyCurrentPrescriptionException;
 import services.exceptions.HealthCardIDException;
+import services.exceptions.IncorrectMedicalPrescriptionException;
 
 import java.io.PrintStream;
 import java.net.ConnectException;
@@ -42,7 +45,9 @@ public class ConsultationTerminal {
         IDLE("no hay ninguna revisión en curso"),
         REVISION_IN_PROGRESS("revisión iniciada: consulta y valoración de la HCE"),
         PRESCRIPTION_EDITION("edición de la prescripción en curso"),
-        EDITION_FINISHED("edición de la prescripción finalizada");
+        EDITION_FINISHED("edición de la prescripción finalizada"),
+        PRESCRIPTION_SIGNED("prescripción firmada, pendiente de enviar al HNS"),
+        PRESCRIPTION_SENT("HCE y prescripción registradas en el HNS");
 
         private final String description;
 
@@ -53,6 +58,7 @@ public class ConsultationTerminal {
 
     // Colaboradores
     private HealthNationalService hns;
+    private DigitalSignature doctorSignature;
     private final Clock clock;
     private final PrintStream screen;
 
@@ -84,6 +90,15 @@ public class ConsultationTerminal {
 
     public void setHealthNationalService(HealthNationalService hns) {
         this.hns = Objects.requireNonNull(hns, "hns");
+    }
+
+    /**
+     * Firma electrónica del médico que utiliza el terminal (p. ej. leída de su tarjeta).
+     *
+     * @param doctorSignature firma del médico, o {@code null} si no está disponible
+     */
+    public void setDoctorSignature(DigitalSignature doctorSignature) {
+        this.doctorSignature = doctorSignature;
     }
 
     // ------------------------------------------------------------------ Eventos de entrada
@@ -220,6 +235,33 @@ public class ConsultationTerminal {
         phase = Phase.EDITION_FINISHED;
         screen.println("HCE (sólo lectura): " + medicalHistory);
         screen.println("Prescripción (sólo lectura): " + medicalPrescription);
+    }
+
+    /** El médico estampa su firma electrónica en la prescripción médica. */
+    public void stampeeSignature() throws eSignatureException, ProceduralException {
+        requirePhase("stampeeSignature", Phase.EDITION_FINISHED);
+        if (doctorSignature == null) {
+            throw new eSignatureException("El terminal no dispone de la firma electrónica del médico");
+        }
+        medicalPrescription.setESign(doctorSignature);
+        phase = Phase.PRESCRIPTION_SIGNED;
+    }
+
+    /**
+     * Transmite la HCE y la prescripción al HNS para su registro. El HNS asigna un código de
+     * tratamiento y devuelve la prescripción registrada, que sustituye a la copia local.
+     * Si el envío falla, el terminal sigue en la misma fase y puede reintentarse.
+     *
+     * @return la prescripción médica validada y registrada por el HNS
+     */
+    public MedicalPrescription sendHistoryAndPrescription()
+            throws ConnectException, HealthCardIDException, AnyCurrentPrescriptionException,
+            IncorrectMedicalPrescriptionException, ProceduralException {
+        requirePhase("sendHistoryAndPrescription", Phase.PRESCRIPTION_SIGNED);
+        medicalPrescription = requireHNS().sendHistoryAndPrescription(cip, medicalHistory, illness,
+                medicalPrescription);
+        phase = Phase.PRESCRIPTION_SENT;
+        return medicalPrescription;
     }
 
     // ------------------------------------------------------------------ Operaciones internas

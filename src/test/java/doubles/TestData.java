@@ -1,5 +1,6 @@
 package doubles;
 
+import data.DigitalSignature;
 import data.HealthCardID;
 import data.ProductID;
 import data.ePrescripCode;
@@ -67,6 +68,11 @@ public final class TestData {
     }
 
     // ------------------------------------------------------------------ Fábricas de clases valor
+
+    /** Firma electrónica del médico de familia (cada llamada devuelve una instancia nueva). */
+    public static DigitalSignature doctorSignature() {
+        return build(() -> new DigitalSignature(new byte[]{0x4D, 0x44, 0x28, 0x05, 0x12}));
+    }
 
     public static HealthCardID healthCardID(String code) {
         return build(() -> new HealthCardID(code));
