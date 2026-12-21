@@ -1,9 +1,14 @@
 package medicalconsultation;
 
 import data.HealthCardID;
+import data.ProductID;
+import medicalconsultation.exceptions.IncorrectEndingDateException;
 import medicalconsultation.exceptions.IncorrectParametersException;
+import medicalconsultation.exceptions.IncorrectTakingGuidelinesException;
 import medicalconsultation.exceptions.MedicalReportCorruptedException;
 import medicalconsultation.exceptions.ProceduralException;
+import medicalconsultation.exceptions.ProductAlreadyInPrescriptionException;
+import medicalconsultation.exceptions.ProductNotInPrescriptionException;
 import services.HealthNationalService;
 import services.exceptions.AnyCurrentPrescriptionException;
 import services.exceptions.HealthCardIDException;
@@ -11,6 +16,9 @@ import services.exceptions.HealthCardIDException;
 import java.io.PrintStream;
 import java.net.ConnectException;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Date;
 import java.util.Objects;
 
 /**
@@ -23,13 +31,18 @@ import java.util.Objects;
  */
 public class ConsultationTerminal {
 
+    /** Días mínimos entre la fecha actual y la fecha de finalización del tratamiento. */
+    public static final int MIN_TREATMENT_DAYS = 7;
+
     static final String DIAGN_TEST_ASSESSMENT_PREFIX = "[Valoración prueba diagnóstica] ";
     static final String MEDICAL_ASSESSMENT_PREFIX = "[Valoración revisión] ";
 
     /** Fases del caso de uso: cada evento de entrada sólo se admite en determinadas fases. */
     private enum Phase {
         IDLE("no hay ninguna revisión en curso"),
-        REVISION_IN_PROGRESS("revisión iniciada: consulta y valoración de la HCE");
+        REVISION_IN_PROGRESS("revisión iniciada: consulta y valoración de la HCE"),
+        PRESCRIPTION_EDITION("edición de la prescripción en curso"),
+        EDITION_FINISHED("edición de la prescripción finalizada");
 
         private final String description;
 
@@ -50,6 +63,8 @@ public class ConsultationTerminal {
     private MedicalHistory medicalHistory;
     private MedicalPrescription medicalPrescription;
     private MedicalReport consultedReport;
+    private ProductID pendingRemoval;          // línea cuya eliminación espera confirmación
+    private boolean endDateEntered;
 
     /** Terminal con el reloj del sistema que muestra la información por la salida estándar. */
     public ConsultationTerminal() {
@@ -127,6 +142,133 @@ public class ConsultationTerminal {
         medicalHistory.addMedicalHistoryAnnotations(MEDICAL_ASSESSMENT_PREFIX + assess);
     }
 
+    /** El médico inicia la edición de la prescripción médica de la enfermedad en revisión. */
+    public void initMedicalPrescriptionEdition() throws ProceduralException {
+        requirePhase("initMedicalPrescriptionEdition", Phase.REVISION_IN_PROGRESS);
+        phase = Phase.PRESCRIPTION_EDITION;
+        screen.println("Edición de la prescripción médica: " + medicalPrescription);
+    }
+
+    /**
+     * El médico introduce un medicamento con sus pautas y la cantidad de envases: se crea una
+     * nueva línea de prescripción.
+     */
+    public void enterMedicineWithGuidelines(ProductID prodID, String[] instruct, int qt)
+            throws ProductAlreadyInPrescriptionException, IncorrectTakingGuidelinesException,
+            IncorrectParametersException, ProceduralException {
+        requireEditionWithoutPendingDecision("enterMedicineWithGuidelines");
+        createMedPrescriptionLine(prodID, instruct, qt);
+        screen.println("Línea de prescripción insertada: " + prodID.getProductCode());
+    }
+
+    /** Reemplaza la dosis de la línea de prescripción del producto indicado. */
+    public void modifyDoseInLine(ProductID prodID, float newDose)
+            throws ProductNotInPrescriptionException, IncorrectTakingGuidelinesException, ProceduralException {
+        requireEditionWithoutPendingDecision("modifyDoseInLine");
+        medicalPrescription.modifyDoseInLine(prodID, newDose);
+    }
+
+    /**
+     * Solicita la eliminación de la línea del producto indicado. La línea no se elimina hasta
+     * que el médico lo confirma con {@link #confirmDecision(char)}; mientras tanto no se admite
+     * ningún otro evento de edición.
+     */
+    public void removeLine(ProductID prodID) throws ProductNotInPrescriptionException, ProceduralException {
+        requireEditionWithoutPendingDecision("removeLine");
+        medicalPrescription.getPrescriptionLine(prodID);   // el producto debe estar en la prescripción
+        pendingRemoval = prodID;
+        screen.println("¿Confirma la eliminación del producto " + prodID.getProductCode() + "? (s/n)");
+    }
+
+    /**
+     * El médico confirma ({@code 's'}/{@code 'y'}) o cancela ({@code 'n'}) la eliminación pendiente,
+     * sin distinguir mayúsculas.
+     *
+     * @throws IncorrectParametersException si la respuesta no es válida; la eliminación sigue pendiente
+     */
+    public void confirmDecision(char y) throws ProceduralException, IncorrectParametersException {
+        requirePhase("confirmDecision", Phase.PRESCRIPTION_EDITION);
+        if (pendingRemoval == null) {
+            throw new ProceduralException("confirmDecision(): no hay ninguna eliminación pendiente de confirmar");
+        }
+        switch (Character.toLowerCase(y)) {
+            case 's', 'y' -> removePendingLine();
+            case 'n' -> {
+                screen.println("Eliminación cancelada: " + pendingRemoval.getProductCode());
+                pendingRemoval = null;
+            }
+            default -> throw new IncorrectParametersException(
+                    "Respuesta no válida '" + y + "': se espera s/y (sí) o n (no)");
+        }
+    }
+
+    /** El médico introduce la fecha de finalización del tratamiento; la de prescripción es la actual. */
+    public void enterTreatmentEndingDate(Date date) throws IncorrectEndingDateException, ProceduralException {
+        requireEditionWithoutPendingDecision("enterTreatmentEndingDate");
+        setPrescDateAndEndDate(date);
+        endDateEntered = true;
+        screen.println("Prescripción médica lista para firmar");
+    }
+
+    /** El médico finaliza la edición: se muestran la HCE y la prescripción en modo de sólo lectura. */
+    public void finishMedicalPrescriptionEdition() throws ProceduralException {
+        requireEditionWithoutPendingDecision("finishMedicalPrescriptionEdition");
+        if (!endDateEntered) {
+            throw new ProceduralException("finishMedicalPrescriptionEdition(): falta introducir la fecha "
+                    + "de finalización del tratamiento (enterTreatmentEndingDate)");
+        }
+        phase = Phase.EDITION_FINISHED;
+        screen.println("HCE (sólo lectura): " + medicalHistory);
+        screen.println("Prescripción (sólo lectura): " + medicalPrescription);
+    }
+
+    // ------------------------------------------------------------------ Operaciones internas
+
+    /** Crea la línea de prescripción del medicamento y la incorpora a la prescripción. */
+    private void createMedPrescriptionLine(ProductID prodID, String[] instruct, int qt)
+            throws ProductAlreadyInPrescriptionException, IncorrectTakingGuidelinesException,
+            IncorrectParametersException {
+        medicalPrescription.addLine(prodID, instruct, qt);
+    }
+
+    /**
+     * Establece la fecha actual como fecha de prescripción y {@code date} como fecha de
+     * finalización, que debe estar al menos {@value #MIN_TREATMENT_DAYS} días en el futuro.
+     */
+    private void setPrescDateAndEndDate(Date date) throws IncorrectEndingDateException {
+        if (date == null) {
+            throw new IncorrectEndingDateException("Falta la fecha de finalización del tratamiento");
+        }
+        LocalDate today = LocalDate.now(clock);
+        LocalDate endDate = toLocalDate(date);
+        if (endDate.isBefore(today)) {
+            throw new IncorrectEndingDateException("La fecha de finalización " + endDate + " está en el pasado");
+        }
+        if (endDate.isBefore(today.plusDays(MIN_TREATMENT_DAYS))) {
+            throw new IncorrectEndingDateException("La fecha de finalización " + endDate
+                    + " es la actual o está demasiado cercana (mínimo " + MIN_TREATMENT_DAYS + " días)");
+        }
+        medicalPrescription.setPrescDate(Date.from(clock.instant()));
+        medicalPrescription.setEndDate(date);
+    }
+
+    private void removePendingLine() {
+        try {
+            medicalPrescription.removeLine(pendingRemoval);
+        } catch (ProductNotInPrescriptionException e) {
+            // No puede ocurrir: removeLine() comprobó que el producto existe y, mientras la decisión
+            // está pendiente, no se admite ningún otro evento que modifique la prescripción.
+            throw new IllegalStateException(e);
+        }
+        screen.println("Línea de prescripción eliminada: " + pendingRemoval.getProductCode());
+        pendingRemoval = null;
+    }
+
+    /** Convierte la fecha en un día del calendario según la zona horaria del terminal. */
+    private LocalDate toLocalDate(Date date) {
+        return Instant.ofEpochMilli(date.getTime()).atZone(clock.getZone()).toLocalDate();
+    }
+
     // ------------------------------------------------------------------ Control del orden de los eventos
 
     private void requirePhase(String event, Phase... allowedPhases) throws ProceduralException {
@@ -137,6 +279,13 @@ public class ConsultationTerminal {
         }
         throw new ProceduralException(event + "(): no se puede ejecutar en la fase actual ("
                 + phase.description + ")");
+    }
+
+    private void requireEditionWithoutPendingDecision(String event) throws ProceduralException {
+        requirePhase(event, Phase.PRESCRIPTION_EDITION);
+        if (pendingRemoval != null) {
+            throw new ProceduralException(event + "(): hay una eliminación pendiente de confirmar (confirmDecision)");
+        }
     }
 
     private HealthNationalService requireHNS() {

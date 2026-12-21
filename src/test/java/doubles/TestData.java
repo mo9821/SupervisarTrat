@@ -58,6 +58,11 @@ public final class TestData {
     public static final ePrescripCode CURRENT_CODE = prescCode("CT0000012345");
     public static final ePrescripCode NEW_TREATMENT_CODE = prescCode("CT0000067890");
 
+    // --- Cambios que introduce el médico durante la edición ---
+    public static final float NEW_METFORMIN_DOSE = 2f;
+    public static final int SITAGLIPTIN_PACKAGES = 3;
+    public static final int TREATMENT_DAYS = 90;      // días hasta la fecha de finalización del tratamiento
+
     private TestData() {
     }
 
@@ -80,6 +85,18 @@ public final class TestData {
     /** @return la fecha (a las 00:00 de Madrid) situada {@code days} días después de hoy */
     public static Date dateIn(int days) {
         return Date.from(TODAY.plusDays(days).atStartOfDay(ZONE).toInstant());
+    }
+
+    /** @return la fecha de finalización del nuevo tratamiento */
+    public static Date treatmentEndDate() {
+        return dateIn(TREATMENT_DAYS);
+    }
+
+    // ------------------------------------------------------------------ Pautas introducidas por el médico
+
+    /** Pauta de la sitagliptina: antes de comer, 90 días, 1 comprimido cada día, sin masticar. */
+    public static String[] sitagliptinGuidelines() {
+        return new String[]{"BEFORELUNCH", "90", "1", "1", "DAY", "No masticar"};
     }
 
     // ------------------------------------------------------------------ Objetos que devuelve el HNS

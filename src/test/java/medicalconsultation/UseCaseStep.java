@@ -16,7 +16,15 @@ enum UseCaseStep {
     REVISION_INITIATED(terminal -> terminal.initRevision(CIP, ILLNESS)),
     DIAGN_TEST_CONSULTED(ConsultationTerminal::getLastDiagnTest),
     DIAGN_TEST_ASSESSED(terminal -> terminal.enterDiagnTestAssess(DIAGN_TEST_ASSESSMENT)),
-    MEDICAL_ASSESSMENT_ENTERED(terminal -> terminal.enterMedicalAssessInHistory(MEDICAL_ASSESSMENT));
+    MEDICAL_ASSESSMENT_ENTERED(terminal -> terminal.enterMedicalAssessInHistory(MEDICAL_ASSESSMENT)),
+    EDITION_STARTED(ConsultationTerminal::initMedicalPrescriptionEdition),
+    REMOVAL_REQUESTED(terminal -> terminal.removeLine(ATORVASTATIN)),
+    REMOVAL_CONFIRMED(terminal -> terminal.confirmDecision('y')),
+    DOSE_MODIFIED(terminal -> terminal.modifyDoseInLine(METFORMIN, NEW_METFORMIN_DOSE)),
+    MEDICINE_ENTERED(terminal -> terminal.enterMedicineWithGuidelines(SITAGLIPTIN, sitagliptinGuidelines(),
+            SITAGLIPTIN_PACKAGES)),
+    END_DATE_ENTERED(terminal -> terminal.enterTreatmentEndingDate(treatmentEndDate())),
+    EDITION_FINISHED(ConsultationTerminal::finishMedicalPrescriptionEdition);
 
     @FunctionalInterface
     interface InputEvent {
