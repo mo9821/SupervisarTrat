@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Interfaz de test para las clases valor que encapsulan un código {@code String} con un formato
- * concreto ({@link HealthCardID}, {@link ProductID}...).
+ * concreto ({@link HealthCardID}, {@link ProductID} y {@link ePrescripCode}).
  * <p>
  * Comprueba las dos situaciones excepcionales del enunciado (valor {@code null} y código mal
  * formado) y que los códigos válidos se guardan sin alteraciones. Las clases de test concretas
