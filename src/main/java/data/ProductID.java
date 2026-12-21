@@ -17,14 +17,7 @@ public final class ProductID {
     private final String productCode;
 
     public ProductID(String code) throws NullArgumentException, IncorrectFormatException {
-        if (code == null) {
-            throw new NullArgumentException("ProductID: el código UPC no puede ser null");
-        }
-        if (!FORMAT.matcher(code).matches()) {
-            throw new IncorrectFormatException("ProductID: código UPC mal formado '" + code
-                    + "' (se esperan 12 dígitos)");
-        }
-        this.productCode = code;
+        this.productCode = DataValidator.requireCode(code, FORMAT, ProductID.class, "12 dígitos (UPC-A)");
     }
 
     public String getProductCode() {

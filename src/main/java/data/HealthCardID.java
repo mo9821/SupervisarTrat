@@ -18,14 +18,8 @@ public final class HealthCardID {
     private final String personalID;
 
     public HealthCardID(String code) throws NullArgumentException, IncorrectFormatException {
-        if (code == null) {
-            throw new NullArgumentException("HealthCardID: el CIP no puede ser null");
-        }
-        if (!FORMAT.matcher(code).matches()) {
-            throw new IncorrectFormatException("HealthCardID: CIP mal formado '" + code
-                    + "' (se esperan 16 caracteres alfanuméricos)");
-        }
-        this.personalID = code;
+        this.personalID = DataValidator.requireCode(code, FORMAT, HealthCardID.class,
+                "16 caracteres alfanuméricos");
     }
 
     public String getPersonalID() {

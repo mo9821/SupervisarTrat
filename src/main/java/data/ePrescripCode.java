@@ -20,14 +20,8 @@ public final class ePrescripCode {
     private final String code;
 
     public ePrescripCode(String code) throws NullArgumentException, IncorrectFormatException {
-        if (code == null) {
-            throw new NullArgumentException("ePrescripCode: el código de prescripción no puede ser null");
-        }
-        if (!FORMAT.matcher(code).matches()) {
-            throw new IncorrectFormatException("ePrescripCode: código de prescripción mal formado '" + code
-                    + "' (se esperan 2 letras mayúsculas y 10 dígitos)");
-        }
-        this.code = code;
+        this.code = DataValidator.requireCode(code, FORMAT, ePrescripCode.class,
+                "2 letras mayúsculas seguidas de 10 dígitos");
     }
 
     public String getCode() {
