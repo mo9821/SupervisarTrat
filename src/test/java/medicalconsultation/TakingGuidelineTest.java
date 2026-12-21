@@ -163,6 +163,22 @@ class TakingGuidelineTest {
         }
 
         @Test
+        @DisplayName("modifyDose reemplaza sólo la dosis de la posología")
+        void modifyDoseChangesOnlyTheDose() throws IncorrectTakingGuidelinesException {
+            guideline.modifyDose(3);
+            assertEquals(new Posology(3, 24, FqUnit.HOUR), guideline.getPosology());
+            assertEquals(30f, guideline.getDuration());
+        }
+
+        @ParameterizedTest(name = "dosis {0}")
+        @ValueSource(floats = {0f, -2f, Float.POSITIVE_INFINITY})
+        @DisplayName("modifyDose con una dosis incorrecta lanza excepción y conserva la anterior")
+        void modifyDoseWithIncorrectDoseKeepsPreviousDose(float dose) {
+            assertThrows(IncorrectTakingGuidelinesException.class, () -> guideline.modifyDose(dose));
+            assertEquals(1f, guideline.getPosology().getDose());
+        }
+
+        @Test
         @DisplayName("Los cambios en la posología obtenida se reflejan en la pauta")
         void posologyIsModifiableThroughGetter() throws IncorrectTakingGuidelinesException {
             guideline.getPosology().setFreq(12);

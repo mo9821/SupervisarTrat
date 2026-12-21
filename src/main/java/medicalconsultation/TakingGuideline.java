@@ -90,6 +90,15 @@ public class TakingGuideline {
         this.instructions = normalize(instructions);
     }
 
+    /**
+     * Reemplaza la dosis de la posología (Hide Delegate).
+     *
+     * @throws IncorrectTakingGuidelinesException si la dosis no es un número positivo
+     */
+    public void modifyDose(float newDose) throws IncorrectTakingGuidelinesException {
+        posology.setDose(newDose);
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

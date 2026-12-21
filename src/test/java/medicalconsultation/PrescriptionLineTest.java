@@ -73,6 +73,21 @@ class PrescriptionLineTest {
     }
 
     @Test
+    @DisplayName("modifyDose reemplaza la dosis de la pauta de la línea")
+    void modifyDoseChangesTheGuidelineDose() throws IncorrectTakingGuidelinesException {
+        line.modifyDose(2);
+        assertEquals(2f, line.getTakingGuideline().getPosology().getDose());
+    }
+
+    @ParameterizedTest(name = "dosis {0}")
+    @ValueSource(floats = {0f, -1f, Float.NaN})
+    @DisplayName("modifyDose con una dosis incorrecta lanza excepción y conserva la anterior")
+    void modifyDoseWithIncorrectDoseKeepsPreviousDose(float dose) {
+        assertThrows(IncorrectTakingGuidelinesException.class, () -> line.modifyDose(dose));
+        assertEquals(1f, line.getTakingGuideline().getPosology().getDose());
+    }
+
+    @Test
     @DisplayName("toString muestra el producto, la cantidad y la pauta")
     void toStringShowsLineData() {
         String text = line.toString();

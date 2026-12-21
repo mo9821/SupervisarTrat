@@ -2,6 +2,7 @@ package medicalconsultation;
 
 import data.ProductID;
 import medicalconsultation.exceptions.IncorrectParametersException;
+import medicalconsultation.exceptions.IncorrectTakingGuidelinesException;
 
 /**
  * Componente de {@link MedicalPrescription}: un medicamento prescrito junto con sus pautas de
@@ -38,6 +39,16 @@ public class PrescriptionLine {
 
     public void setQuantity(int quantity) throws IncorrectParametersException {
         this.quantity = ArgumentValidator.requirePositive(quantity, QUANTITY);
+    }
+
+    /**
+     * Reemplaza la dosis de la pauta de esta línea (Hide Delegate: el cliente no necesita
+     * conocer la estructura interna pauta → posología).
+     *
+     * @throws IncorrectTakingGuidelinesException si la dosis no es un número positivo
+     */
+    public void modifyDose(float newDose) throws IncorrectTakingGuidelinesException {
+        takingGuideline.modifyDose(newDose);
     }
 
     @Override

@@ -76,7 +76,7 @@ public class MedicalPrescription {
      */
     public void modifyDoseInLine(ProductID prodID, float newDose)
             throws ProductNotInPrescriptionException, IncorrectTakingGuidelinesException {
-        findLine(prodID).getTakingGuideline().getPosology().setDose(newDose);
+        findLine(prodID).modifyDose(newDose);
     }
 
     /**
