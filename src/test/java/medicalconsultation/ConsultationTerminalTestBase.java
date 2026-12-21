@@ -1,5 +1,6 @@
 package medicalconsultation;
 
+import doubles.AgendaSuccessDouble;
 import doubles.HNSSuccessDouble;
 import doubles.TestData;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +18,7 @@ abstract class ConsultationTerminalTestBase {
 
     protected ConsultationTerminal terminal;
     protected HNSSuccessDouble hns;
+    protected AgendaSuccessDouble agenda;
     private ByteArrayOutputStream screen;
 
     @BeforeEach
@@ -24,7 +26,9 @@ abstract class ConsultationTerminalTestBase {
         screen = new ByteArrayOutputStream();
         terminal = new ConsultationTerminal(TestData.FIXED_CLOCK, new PrintStream(screen, true, StandardCharsets.UTF_8));
         hns = new HNSSuccessDouble();
+        agenda = new AgendaSuccessDouble();
         terminal.setHealthNationalService(hns);
+        terminal.setMedicalAppointmentsScheduling(agenda);
         terminal.setDoctorSignature(TestData.doctorSignature());
     }
 

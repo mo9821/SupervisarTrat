@@ -11,6 +11,7 @@ import medicalconsultation.MedicalReport;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Date;
 
@@ -64,6 +65,10 @@ public final class TestData {
     public static final int SITAGLIPTIN_PACKAGES = 3;
     public static final int TREATMENT_DAYS = 90;      // días hasta la fecha de finalización del tratamiento
 
+    // --- Próxima revisión ---
+    public static final int NEXT_REVISION_DAYS = 60;
+    public static final LocalTime NEXT_REVISION_TIME = LocalTime.of(10, 30);
+
     private TestData() {
     }
 
@@ -96,6 +101,11 @@ public final class TestData {
     /** @return la fecha de finalización del nuevo tratamiento */
     public static Date treatmentEndDate() {
         return dateIn(TREATMENT_DAYS);
+    }
+
+    /** @return el día de la próxima revisión */
+    public static Date nextRevisionDate() {
+        return dateIn(NEXT_REVISION_DAYS);
     }
 
     // ------------------------------------------------------------------ Pautas introducidas por el médico

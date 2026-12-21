@@ -26,7 +26,11 @@ enum UseCaseStep {
     END_DATE_ENTERED(terminal -> terminal.enterTreatmentEndingDate(treatmentEndDate())),
     EDITION_FINISHED(ConsultationTerminal::finishMedicalPrescriptionEdition),
     PRESCRIPTION_SIGNED(ConsultationTerminal::stampeeSignature),
-    PRESCRIPTION_SENT(ConsultationTerminal::sendHistoryAndPrescription);
+    PRESCRIPTION_SENT(ConsultationTerminal::sendHistoryAndPrescription),
+    SCHEDULING_ACCESSED(ConsultationTerminal::accessMedicalScheduling),
+    NEXT_REVISION_SET(terminal -> terminal.setNextRevision(nextRevisionDate(), NEXT_REVISION_TIME, FAMILY_DOCTOR,
+            CIP, ILLNESS)),
+    REVISION_FINISHED(ConsultationTerminal::finishRevision);
 
     @FunctionalInterface
     interface InputEvent {

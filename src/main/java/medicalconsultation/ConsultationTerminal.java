@@ -12,7 +12,9 @@ import medicalconsultation.exceptions.ProductAlreadyInPrescriptionException;
 import medicalconsultation.exceptions.ProductNotInPrescriptionException;
 import medicalconsultation.exceptions.eSignatureException;
 import services.HealthNationalService;
+import services.MedicalAppointmentsScheduling;
 import services.exceptions.AnyCurrentPrescriptionException;
+import services.exceptions.BadMedicalAppointmentException;
 import services.exceptions.HealthCardIDException;
 import services.exceptions.IncorrectMedicalPrescriptionException;
 
@@ -21,6 +23,8 @@ import java.net.ConnectException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Date;
 import java.util.Objects;
 
@@ -28,9 +32,19 @@ import java.util.Objects;
  * Controlador de fachada (patrón Controlador, GRASP) del caso de uso «Supervisar tratamiento».
  * <p>
  * Representa el terminal de la consulta médica: recibe los eventos de entrada de la interfaz de
- * usuario, delega el trabajo en las clases del dominio y en los servicios externos, y controla
- * el orden de los eventos mediante una máquina de estados ({@link Phase}). Un evento invocado
- * fuera de su fase lanza {@link ProceduralException}.
+ * usuario, delega el trabajo en las clases del dominio y en los servicios externos (inyectados a
+ * través de sus interfaces) y controla el orden de los eventos mediante una máquina de estados.
+ * Un evento invocado fuera de su fase lanza {@link ProceduralException}.
+ * <pre>
+ * IDLE --initRevision--&gt; REVISION_IN_PROGRESS --initMedicalPrescriptionEdition--&gt; PRESCRIPTION_EDITION
+ *   --finishMedicalPrescriptionEdition--&gt; EDITION_FINISHED --stampeeSignature--&gt; PRESCRIPTION_SIGNED
+ *   --sendHistoryAndPrescription--&gt; PRESCRIPTION_SENT --accessMedicalScheduling--&gt; SCHEDULING_ACCESSED
+ *   --setNextRevision--&gt; NEXT_REVISION_SET --finishRevision--&gt; IDLE
+ * </pre>
+ * Dentro de REVISION_IN_PROGRESS se admiten getLastDiagnTest, enterDiagnTestAssess (tras consultar
+ * el informe) y enterMedicalAssessInHistory; dentro de PRESCRIPTION_EDITION, los eventos de edición
+ * (removeLine exige confirmDecision antes de cualquier otro). Un evento que falla no cambia de fase,
+ * de modo que puede reintentarse.
  */
 public class ConsultationTerminal {
 
@@ -47,7 +61,9 @@ public class ConsultationTerminal {
         PRESCRIPTION_EDITION("edición de la prescripción en curso"),
         EDITION_FINISHED("edición de la prescripción finalizada"),
         PRESCRIPTION_SIGNED("prescripción firmada, pendiente de enviar al HNS"),
-        PRESCRIPTION_SENT("HCE y prescripción registradas en el HNS");
+        PRESCRIPTION_SENT("HCE y prescripción registradas en el HNS"),
+        SCHEDULING_ACCESSED("agenda de visitas consultada"),
+        NEXT_REVISION_SET("próxima revisión programada");
 
         private final String description;
 
@@ -58,6 +74,7 @@ public class ConsultationTerminal {
 
     // Colaboradores
     private HealthNationalService hns;
+    private MedicalAppointmentsScheduling agenda;
     private DigitalSignature doctorSignature;
     private final Clock clock;
     private final PrintStream screen;
@@ -90,6 +107,10 @@ public class ConsultationTerminal {
 
     public void setHealthNationalService(HealthNationalService hns) {
         this.hns = Objects.requireNonNull(hns, "hns");
+    }
+
+    public void setMedicalAppointmentsScheduling(MedicalAppointmentsScheduling agenda) {
+        this.agenda = Objects.requireNonNull(agenda, "agenda");
     }
 
     /**
@@ -264,6 +285,40 @@ public class ConsultationTerminal {
         return medicalPrescription;
     }
 
+    /**
+     * Descarga (y muestra) la agenda de visitas concertadas para los próximos días. Puede
+     * repetirse, por ejemplo tras un intento fallido de programar la próxima revisión.
+     */
+    public void accessMedicalScheduling() throws ConnectException, ProceduralException {
+        requirePhase("accessMedicalScheduling", Phase.PRESCRIPTION_SENT, Phase.SCHEDULING_ACCESSED);
+        requireAgenda().getCurrentMedicalScheduling();
+        phase = Phase.SCHEDULING_ACCESSED;
+    }
+
+    /**
+     * Programa la próxima revisión del paciente en la agenda.
+     * <p>
+     * El médico, el paciente y la enfermedad deben corresponder a la revisión en curso
+     * (el médico es el médico de familia que consta en la HCE).
+     *
+     * @throws BadMedicalAppointmentException si falta algún dato, no corresponde a la revisión en curso,
+     *                                        la cita está en el pasado o la agenda la rechaza
+     */
+    public void setNextRevision(Date d, LocalTime h, int mSHn, HealthCardID cip, String ill)
+            throws ConnectException, BadMedicalAppointmentException, ProceduralException {
+        requirePhase("setNextRevision", Phase.SCHEDULING_ACCESSED);
+        checkAppointment(d, h, mSHn, cip, ill);
+        requireAgenda().setNextRevision(new Date(d.getTime()), h, mSHn, cip, ill);
+        phase = Phase.NEXT_REVISION_SET;
+    }
+
+    /** El médico finaliza la revisión: el terminal queda libre para el siguiente paciente. */
+    public void finishRevision() throws ProceduralException {
+        requirePhase("finishRevision", Phase.NEXT_REVISION_SET);
+        screen.println("Revisión médica finalizada");
+        reset();
+    }
+
     // ------------------------------------------------------------------ Operaciones internas
 
     /** Crea la línea de prescripción del medicamento y la incorpora a la prescripción. */
@@ -306,6 +361,33 @@ public class ConsultationTerminal {
         pendingRemoval = null;
     }
 
+    private void checkAppointment(Date d, LocalTime h, int mSHn, HealthCardID patient, String ill)
+            throws BadMedicalAppointmentException {
+        if (d == null || h == null) {
+            throw new BadMedicalAppointmentException("Faltan el día o la hora de la próxima revisión");
+        }
+        if (mSHn != medicalHistory.getMembShipNumb() || !cip.equals(patient) || !illness.equals(ill)) {
+            throw new BadMedicalAppointmentException(
+                    "Los datos de la cita (médico, paciente o enfermedad) no corresponden a la revisión en curso");
+        }
+        LocalDateTime appointment = LocalDateTime.of(toLocalDate(d), h);
+        if (!appointment.isAfter(LocalDateTime.now(clock))) {
+            throw new BadMedicalAppointmentException("La próxima revisión (" + appointment
+                    + ") no puede estar situada en el pasado");
+        }
+    }
+
+    private void reset() {
+        cip = null;
+        illness = null;
+        medicalHistory = null;
+        medicalPrescription = null;
+        consultedReport = null;
+        pendingRemoval = null;
+        endDateEntered = false;
+        phase = Phase.IDLE;
+    }
+
     /** Convierte la fecha en un día del calendario según la zona horaria del terminal. */
     private LocalDate toLocalDate(Date date) {
         return Instant.ofEpochMilli(date.getTime()).atZone(clock.getZone()).toLocalDate();
@@ -335,6 +417,13 @@ public class ConsultationTerminal {
             throw new IllegalStateException("No se ha inyectado el servicio HealthNationalService");
         }
         return hns;
+    }
+
+    private MedicalAppointmentsScheduling requireAgenda() {
+        if (agenda == null) {
+            throw new IllegalStateException("No se ha inyectado el servicio MedicalAppointmentsScheduling");
+        }
+        return agenda;
     }
 
     // ------------------------------------------------------------------ Consultas
