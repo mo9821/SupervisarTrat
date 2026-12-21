@@ -178,4 +178,14 @@ class MedicalReportTest {
         assertTrue(text.contains(ILLNESS) && text.contains(TECHNICIAN) && text.contains(RESULTS)
                 && text.contains(CIP.getPersonalID()));
     }
+
+    @Test
+    @DisplayName("toString indica si el informe incluye información gráfica")
+    void toStringShowsWhetherThereIsAGraphic() {
+        assertTrue(report.toString().contains("resultsGraphic=no"));
+        Graphics graphic = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB).createGraphics();
+        report.setResultsGraphic(graphic);
+        assertTrue(report.toString().contains("resultsGraphic=sí"));
+        graphic.dispose();
+    }
 }

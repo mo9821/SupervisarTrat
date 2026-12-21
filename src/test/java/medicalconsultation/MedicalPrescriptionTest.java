@@ -408,4 +408,12 @@ class MedicalPrescriptionTest {
         assertTrue(text.contains(ILLNESS) && text.contains(METFORMIN.getProductCode())
                 && text.contains(ATORVASTATIN.getProductCode()));
     }
+
+    @Test
+    @DisplayName("toString indica si la prescripción está firmada")
+    void toStringShowsWhetherItIsSigned() throws Exception {
+        assertTrue(prescription.toString().contains("signed=false"));
+        prescription.setESign(new DigitalSignature(new byte[]{1}));
+        assertTrue(prescription.toString().contains("signed=true"));
+    }
 }
