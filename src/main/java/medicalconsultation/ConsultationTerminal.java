@@ -85,7 +85,7 @@ public class ConsultationTerminal {
     private String illness;
     private MedicalHistory medicalHistory;
     private MedicalPrescription medicalPrescription;
-    private MedicalReport consultedReport;
+    private boolean diagnTestConsulted;        // se ha presentado el informe de la última prueba
     private ProductID pendingRemoval;          // línea cuya eliminación espera confirmación
     private boolean endDateEntered;
 
@@ -157,13 +157,13 @@ public class ConsultationTerminal {
         }
         screen.println("Informe de la última prueba diagnóstica:");
         screen.println(report);
-        consultedReport = report;
+        diagnTestConsulted = true;
     }
 
     /** El médico introduce en la HCE su valoración de la última prueba diagnóstica. */
     public void enterDiagnTestAssess(String assessTest) throws ProceduralException, IncorrectParametersException {
         requirePhase("enterDiagnTestAssess", Phase.REVISION_IN_PROGRESS);
-        if (consultedReport == null) {
+        if (!diagnTestConsulted) {
             throw new ProceduralException("enterDiagnTestAssess(): antes hay que consultar el informe "
                     + "de la última prueba diagnóstica (getLastDiagnTest)");
         }
@@ -397,7 +397,7 @@ public class ConsultationTerminal {
         illness = null;
         medicalHistory = null;
         medicalPrescription = null;
-        consultedReport = null;
+        diagnTestConsulted = false;
         pendingRemoval = null;
         endDateEntered = false;
         phase = Phase.IDLE;
