@@ -70,7 +70,7 @@ public class MedicalHistory {
         return medicalReports.isEmpty() ? Optional.empty() : Optional.of(medicalReports.getLast());
     }
 
-    /** @return los informes de la HCE (vista no modificable, del más antiguo al más reciente) */
+    /** @return copia no modificable de los informes de la HCE, del más antiguo al más reciente */
     public List<MedicalReport> getMedicalReports() {
         return List.copyOf(medicalReports);
     }
