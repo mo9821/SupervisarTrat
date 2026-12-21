@@ -3,48 +3,47 @@ package data;
 import data.exceptions.IncorrectFormatException;
 import data.exceptions.NullArgumentException;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
-import static org.junit.jupiter.api.Assertions.*;
+import java.util.stream.Stream;
 
 @DisplayName("ProductID")
-class ProductIDTest {
+class ProductIDTest implements StringCodeContract<ProductID> {
 
-    private static final String VALID_CODE = "036000291452";
-
-    @Test
-    @DisplayName("Un UPC de 12 dígitos es válido")
-    void validCodeIsAccepted() throws Exception {
-        assertEquals(VALID_CODE, new ProductID(VALID_CODE).getProductCode());
+    @Override
+    public ProductID create(String code) throws NullArgumentException, IncorrectFormatException {
+        return new ProductID(code);
     }
 
-    @Test
-    @DisplayName("Un UPC null lanza NullArgumentException")
-    void nullCodeThrowsNullArgumentException() {
-        assertThrows(NullArgumentException.class, () -> new ProductID(null));
+    @Override
+    public String codeOf(ProductID value) {
+        return value.getProductCode();
     }
 
-    @ParameterizedTest(name = "[{index}] \"{0}\"")
-    @ValueSource(strings = {"", "   ", "03600029145", "0360002914521", "03600029145A", "036000 91452"})
-    @DisplayName("Un UPC mal formado lanza IncorrectFormatException")
-    void malformedCodeThrowsIncorrectFormatException(String code) {
-        assertThrows(IncorrectFormatException.class, () -> new ProductID(code));
+    @Override
+    public String validCode() {
+        return "036000291452";
     }
 
-    @Test
-    @DisplayName("Dos UPC con el mismo código son iguales y tienen el mismo hashCode")
-    void equalCodesAreEqual() throws Exception {
-        ProductID a = new ProductID(VALID_CODE);
-        ProductID b = new ProductID(VALID_CODE);
-        assertEquals(a, b);
-        assertEquals(a.hashCode(), b.hashCode());
+    @Override
+    public String otherValidCode() {
+        return "012345678905";
     }
 
-    @Test
-    @DisplayName("Dos UPC con distinto código no son iguales")
-    void differentCodesAreNotEqual() throws Exception {
-        assertNotEquals(new ProductID(VALID_CODE), new ProductID("012345678905"));
+    @Override
+    public Stream<String> validCodes() {
+        return Stream.of("036000291452", "012345678905", "000000000000", "999999999999");
+    }
+
+    @Override
+    public Stream<String> malformedCodes() {
+        return Stream.of(
+                "",                 // vacío
+                "            ",     // 12 espacios
+                "03600029145",      // 11 dígitos
+                "0360002914521",    // 13 dígitos
+                "03600029145A",     // letra
+                "036000 91452",     // espacio intermedio
+                "-36000291452",     // signo
+                "٠٣٦٠٠٠٢٩١٤٥٢");    // dígitos no ASCII (arábigo-índicos)
     }
 }

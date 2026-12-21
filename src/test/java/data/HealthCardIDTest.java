@@ -3,48 +3,47 @@ package data;
 import data.exceptions.IncorrectFormatException;
 import data.exceptions.NullArgumentException;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
-import static org.junit.jupiter.api.Assertions.*;
+import java.util.stream.Stream;
 
 @DisplayName("HealthCardID")
-class HealthCardIDTest {
+class HealthCardIDTest implements StringCodeContract<HealthCardID> {
 
-    private static final String VALID_CODE = "BBBBBBBBQR648597";
-
-    @Test
-    @DisplayName("Un CIP de 16 caracteres alfanuméricos es válido")
-    void validCodeIsAccepted() throws Exception {
-        assertEquals(VALID_CODE, new HealthCardID(VALID_CODE).getPersonalID());
+    @Override
+    public HealthCardID create(String code) throws NullArgumentException, IncorrectFormatException {
+        return new HealthCardID(code);
     }
 
-    @Test
-    @DisplayName("Un CIP null lanza NullArgumentException")
-    void nullCodeThrowsNullArgumentException() {
-        assertThrows(NullArgumentException.class, () -> new HealthCardID(null));
+    @Override
+    public String codeOf(HealthCardID value) {
+        return value.getPersonalID();
     }
 
-    @ParameterizedTest(name = "[{index}] \"{0}\"")
-    @ValueSource(strings = {"", "   ", "BBBBBBBBQR64859", "BBBBBBBBQR6485970", "BBBBBBBB-R648597", "BBBBBBBB R648597"})
-    @DisplayName("Un CIP mal formado lanza IncorrectFormatException")
-    void malformedCodeThrowsIncorrectFormatException(String code) {
-        assertThrows(IncorrectFormatException.class, () -> new HealthCardID(code));
+    @Override
+    public String validCode() {
+        return "BBBBBBBBQR648597";
     }
 
-    @Test
-    @DisplayName("Dos CIP con el mismo código son iguales y tienen el mismo hashCode")
-    void equalCodesAreEqual() throws Exception {
-        HealthCardID a = new HealthCardID(VALID_CODE);
-        HealthCardID b = new HealthCardID(VALID_CODE);
-        assertEquals(a, b);
-        assertEquals(a.hashCode(), b.hashCode());
+    @Override
+    public String otherValidCode() {
+        return "1234567890ABCDEF";
     }
 
-    @Test
-    @DisplayName("Dos CIP con distinto código no son iguales")
-    void differentCodesAreNotEqual() throws Exception {
-        assertNotEquals(new HealthCardID(VALID_CODE), new HealthCardID("1234567890ABCDEF"));
+    @Override
+    public Stream<String> validCodes() {
+        return Stream.of("BBBBBBBBQR648597", "1234567890ABCDEF", "abcdefghijklmnop", "0000000000000000");
+    }
+
+    @Override
+    public Stream<String> malformedCodes() {
+        return Stream.of(
+                "",                      // vacío
+                "                ",      // 16 espacios
+                "BBBBBBBBQR64859",       // 15 caracteres
+                "BBBBBBBBQR6485970",     // 17 caracteres
+                "BBBBBBBB-R648597",      // carácter no alfanumérico
+                "BBBBBBBB R648597",      // espacio intermedio
+                " BBBBBBBBQR64859",      // espacio inicial
+                "BBBBBBBBQR64859Ñ");     // letra fuera del alfabeto ASCII
     }
 }
