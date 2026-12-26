@@ -24,10 +24,7 @@ import static medicalconsultation.ConsultationTerminal.MIN_TREATMENT_DAYS;
 import static medicalconsultation.UseCaseStep.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Pasos 10-16 del DSS: edición de la prescripción médica (eliminar con confirmación, modificar
- * dosis, introducir medicamentos, fecha de finalización y fin de la edición).
- */
+/** Pasos 10-16 del DSS: edición de la prescripción médica (eliminar con confirmación, modificar. */
 @DisplayName("ConsultationTerminal · edición de la prescripción (pasos 10-16)")
 class ConsultationTerminalPrescriptionEditionTest extends ConsultationTerminalTestBase {
 
@@ -333,18 +330,20 @@ class ConsultationTerminalPrescriptionEditionTest extends ConsultationTerminalTe
         }
 
         @Test
-        @DisplayName("Una fecha posterior reemplaza a la introducida antes")
-        void laterDateReplacesThePreviousOne() throws Exception {
+        @DisplayName("Con el periodo ya establecido lanza ProceduralException y conserva la fecha introducida")
+        void periodAlreadyEstablished() throws Exception {
             terminal.enterTreatmentEndingDate(treatmentEndDate());
-            terminal.enterTreatmentEndingDate(dateIn(120));
-            assertEquals(dateIn(120), prescription().getEndDate());
+            assertThrows(ProceduralException.class, () -> terminal.enterTreatmentEndingDate(dateIn(120)));
+            assertThrows(ProceduralException.class, () -> terminal.enterTreatmentEndingDate(dateIn(-1)));
+            assertEquals(treatmentEndDate(), prescription().getEndDate());
         }
 
         @Test
-        @DisplayName("Una fecha incorrecta tras otra correcta conserva la correcta")
-        void incorrectDateKeepsThePreviousValidOne() throws Exception {
-            terminal.enterTreatmentEndingDate(treatmentEndDate());
+        @DisplayName("Una fecha incorrecta no establece el periodo: puede reintentarse con una correcta")
+        void incorrectDateCanBeRetried() throws Exception {
             assertThrows(IncorrectEndingDateException.class, () -> terminal.enterTreatmentEndingDate(dateIn(-1)));
+            assertThrows(ProceduralException.class, terminal::finishMedicalPrescriptionEdition);
+            terminal.enterTreatmentEndingDate(treatmentEndDate());
             assertEquals(treatmentEndDate(), prescription().getEndDate());
             assertDoesNotThrow(terminal::finishMedicalPrescriptionEdition);
         }

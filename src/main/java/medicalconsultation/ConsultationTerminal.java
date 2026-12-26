@@ -43,7 +43,8 @@ import java.util.Objects;
  * </pre>
  * Dentro de REVISION_IN_PROGRESS se admiten getLastDiagnTest, enterDiagnTestAssess (tras consultar
  * el informe) y enterMedicalAssessInHistory; dentro de PRESCRIPTION_EDITION, los eventos de edición
- * (removeLine exige confirmDecision antes de cualquier otro). Un evento que falla no cambia de fase,
+ * (removeLine exige confirmDecision antes de cualquier otro). initRevision no tiene precondiciones:
+ * una nueva revisión sustituye a la que hubiera en curso. Un evento que falla no cambia de fase,
  * de modo que puede reintentarse.
  */
 public class ConsultationTerminal {
@@ -127,11 +128,13 @@ public class ConsultationTerminal {
     /**
      * Inicia la revisión del paciente descargando del HNS su HCE y su prescripción para la
      * enfermedad indicada. El estado del terminal sólo cambia si ambas descargas tienen éxito.
+     * <p>
+     * Según el contrato no tiene precondiciones: si había una revisión en curso, la nueva la
+     * sustituye (se descarta su estado) en cuanto las descargas tienen éxito.
      */
     public void initRevision(HealthCardID cip, String illness)
             throws ConnectException, HealthCardIDException, AnyCurrentPrescriptionException,
-            ProceduralException, IncorrectParametersException {
-        requirePhase("initRevision", Phase.IDLE);
+            IncorrectParametersException {
         ArgumentValidator.requireNonNull(cip, "el CIP del paciente");
         ArgumentValidator.requireText(illness, "la enfermedad");
 
@@ -139,6 +142,7 @@ public class ConsultationTerminal {
         MedicalHistory history = service.getMedicalHistory(cip);
         MedicalPrescription prescription = service.getMedicalPrescription(cip, illness);
 
+        reset();    // descarta el estado de una posible revisión anterior
         this.cip = cip;
         this.illness = illness;
         this.medicalHistory = history;
@@ -241,6 +245,9 @@ public class ConsultationTerminal {
     /** El médico introduce la fecha de finalización del tratamiento; la de prescripción es la actual. */
     public void enterTreatmentEndingDate(Date date) throws IncorrectEndingDateException, ProceduralException {
         requireEditionWithoutPendingDecision("enterTreatmentEndingDate");
+        if (endDateEntered) {
+            throw new ProceduralException("enterTreatmentEndingDate(): el periodo de tratamiento ya está establecido");
+        }
         setPrescDateAndEndDate(date);
         endDateEntered = true;
         screen.println("Prescripción médica lista para firmar");

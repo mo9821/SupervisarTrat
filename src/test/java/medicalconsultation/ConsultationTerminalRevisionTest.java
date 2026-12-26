@@ -29,14 +29,11 @@ import static medicalconsultation.ConsultationTerminal.MEDICAL_ASSESSMENT_PREFIX
 import static medicalconsultation.UseCaseStep.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Pasos 1-9 del DSS: inicio de la revisión, consulta del informe de la última prueba diagnóstica
- * y valoraciones del médico en la HCE. Cada evento se prueba precedido de los anteriores.
- */
+/** Pasos 1-9 del DSS: inicio de la revisión, consulta del informe de la última prueba diagnóstica. */
 @DisplayName("ConsultationTerminal · revisión de la HCE (pasos 1-9)")
 class ConsultationTerminalRevisionTest extends ConsultationTerminalTestBase {
 
-    /** Comprueba que el terminal sigue sin ninguna revisión en curso. */
+    
     private void assertNoRevisionInProgress() {
         assertNull(terminal.getMedicalHistory());
         assertNull(terminal.getMedicalPrescription());
@@ -117,10 +114,19 @@ class ConsultationTerminalRevisionTest extends ConsultationTerminalTestBase {
         }
 
         @Test
-        @DisplayName("No puede iniciarse otra revisión mientras hay una en curso (ProceduralException)")
-        void onlyOneRevisionAtATime() throws Exception {
+        @DisplayName("Sin precondiciones (contrato): una nueva revisión sustituye a la que hubiera en curso")
+        void newRevisionReplacesTheCurrentOne() throws Exception {
             advanceTo(REVISION_INITIATED);
-            assertThrows(ProceduralException.class, () -> terminal.initRevision(OTHER_CIP, ILLNESS));
+            terminal.initRevision(OTHER_CIP, ILLNESS);
+            assertEquals(OTHER_CIP, terminal.getMedicalHistory().getCip());
+        }
+
+        @Test
+        @DisplayName("Si la descarga de la nueva revisión falla se conserva la revisión en curso")
+        void failedNewRevisionKeepsTheCurrentOne() throws Exception {
+            advanceTo(REVISION_INITIATED);
+            terminal.setHealthNationalService(new HNSConnectionFailureDouble());
+            assertThrows(ConnectException.class, () -> terminal.initRevision(OTHER_CIP, ILLNESS));
             assertEquals(CIP, terminal.getMedicalHistory().getCip());
         }
 
